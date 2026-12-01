@@ -47,6 +47,14 @@ public class AuthController(IAuthService service) : ControllerBase
     public Task<UsuarioSessaoDto> AceitarLei() =>
         service.AceitarLeiAsync(ObterUsuarioId());
 
+    [HttpPost("deixar-participar")]
+    [Authorize]
+    public async Task<IActionResult> DeixarDeParticipar()
+    {
+        await service.DeixarDeParticiparAsync(ObterUsuarioId());
+        return NoContent();
+    }
+
     private int ObterUsuarioId() =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new NaoAutorizadoException("Token inválido."));
 }

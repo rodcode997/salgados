@@ -370,6 +370,7 @@ public interface IAuthService
     Task<UsuarioSessaoDto> AlterarPerfilAsync(int usuarioId, AlterarPerfilInput input);
     Task<UsuarioSessaoDto> ConcluirPrimeiroAcessoAsync(int usuarioId, PrimeiroAcessoInput input);
     Task<UsuarioSessaoDto> AceitarLeiAsync(int usuarioId);
+    Task DeixarDeParticiparAsync(int usuarioId);
 }
 
 public class AuthService(
@@ -505,6 +506,13 @@ public class AuthService(
         await usuarios.SalvarAsync();
         return Mapper.ToSessaoDto(u, deveAceitarLei: false);
     }
+
+    public async Task DeixarDeParticiparAsync(int usuarioId)
+    {
+        var u = await usuarios.ObterAsync(usuarioId) ?? throw new NaoEncontradoException("Usuário não encontrado.");
+        u.Ativo = false;
+        await usuarios.SalvarAsync();
+    }
 }
 
 public interface IPerfilService
@@ -592,7 +600,10 @@ public class UsuarioService(
     IUsuarioRepository repo,
     IPerfilRepository perfis,
     IPasswordHasher<Usuario> hasher,
-    IAniversarioService aniversarios) : IUsuarioService
+    IAniversarioService aniversarios,
+    IDividaRepository dividas,
+    IMotivoRepository motivos,
+    IConfiguracaoRepository configuracoes) : IUsuarioService
 {
     public async Task<List<UsuarioDto>> ListarAsync() =>
         (await repo.ListarAsync()).Select(Mapper.ToDto).ToList();
@@ -676,7 +687,53 @@ public class UsuarioService(
         if (!ativo && id == usuarioLogadoId)
             throw new RegraNegocioException("Você não pode desativar o próprio usuário.");
         var u = await repo.ObterAsync(id) ?? throw new NaoEncontradoException("Usuário não encontrado.");
+        var estavaInativo = !u.Ativo;
         u.Ativo = ativo;
+
+        if (ativo && estavaInativo)
+        {
+            var motivo = await motivos.ObterPorDescricaoAsync("Retorno ao grupo");
+            if (motivo is null)
+            {
+                motivo = new Motivo { Descricao = "Retorno ao grupo", Ativo = true };
+                await motivos.AdicionarAsync(motivo);
+                await motivos.SalvarAsync();
+            }
+
+            var cfg = await configuracoes.ObterAsync();
+            var agora = DateTime.Now;
+            var autoAceita = !cfg.ExigirAceiteDivida || usuarioLogadoId == u.Id;
+            var novaDivida = new Divida
+            {
+                UsuarioId = u.Id,
+                MotivoId = motivo.Id,
+                Tipo = TipoDivida.CentoSalgado,
+                DataAquisicao = DateTime.Today,
+                Observacao = "🥟 Retorno ao grupo — novo cento de salgados gerado automaticamente.",
+                Status = autoAceita ? StatusDivida.Aceita : StatusDivida.PendenteAceite,
+                CriadoPorId = usuarioLogadoId > 0 ? usuarioLogadoId : u.Id,
+                CriadoEm = agora
+            };
+            novaDivida.Interacoes.Add(new DividaInteracao
+            {
+                UsuarioId = novaDivida.CriadoPorId,
+                Tipo = TipoInteracao.Criada,
+                Mensagem = novaDivida.Observacao,
+                CriadoEm = agora
+            });
+            if (autoAceita)
+            {
+                novaDivida.Interacoes.Add(new DividaInteracao
+                {
+                    UsuarioId = novaDivida.CriadoPorId,
+                    Tipo = TipoInteracao.Aceita,
+                    Mensagem = "Lançada diretamente em aberto (aceite de dívidas desativado).",
+                    CriadoEm = agora
+                });
+            }
+            await dividas.AdicionarAsync(novaDivida);
+        }
+
         await repo.SalvarAsync();
     }
 }

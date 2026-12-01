@@ -39,6 +39,7 @@ export const api = {
   alterarPerfil: (d) => req('/auth/perfil', { method: 'PUT', body: d }),
   primeiroAcesso: (d) => req('/auth/primeiro-acesso', { method: 'POST', body: d }),
   aceitarLei: () => req('/auth/aceitar-lei', { method: 'POST' }),
+  deixarDeParticipar: () => req('/auth/deixar-participar', { method: 'POST' }),
 
   // Usuários (cada usuário é uma pessoa da empresa)
   usuarios: () => req('/usuarios'),

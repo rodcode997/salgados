@@ -141,6 +141,7 @@ export default function App() {
   const [novaDivida, setNovaDivida] = useState(false)
   const [modalSenha, setModalSenha] = useState(false)
   const [modalAvatar, setModalAvatar] = useState(false)
+  const [modalSairGrupo, setModalSairGrupo] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
   const [versaoAvatar, setVersaoAvatar] = useState(0)
   const [tituloLei, setTituloLei] = useState('Lei Base')
@@ -196,7 +197,7 @@ export default function App() {
 
   useEffect(() => {
     if (!usuario) return
-    api.leiBase().then((l) => l?.titulo && setTituloLei(l.titulo)).catch(() => {})
+    api.leiBase().then((l) => l?.titulo && setTituloLei(l.titulo)).catch(() => { })
   }, [usuario?.id])
 
   useEffect(() => {
@@ -330,7 +331,7 @@ export default function App() {
           )}
           {pag === 'produtos' && <Produtos exec={exec} tem={tem} />}
           {pag === 'motivos' && <Motivos exec={exec} tem={tem} />}
-          {pag === 'lei' && <PaginaLeiBase exec={exec} tem={tem} onTituloChange={setTituloLei} />}
+          {pag === 'lei' && <PaginaLeiBase exec={exec} tem={tem} onTituloChange={setTituloLei} onDeixarParticipar={() => setModalSairGrupo(true)} />}
           {pag === 'perfis' && <Perfis exec={exec} />}
           {pag === 'configuracoes' && <Configuracoes exec={exec} />}
           {!abas.length && <div className="card"><Vazio texto="Seu perfil não possui permissões de visualização." emo="🔒" /></div>}
@@ -351,7 +352,15 @@ export default function App() {
           usuario={usuario}
           exec={exec}
           onSaved={(u) => { setUsuario(u); setVersaoAvatar((v) => v + 1); setModalAvatar(false) }}
+          onDeixarParticipar={() => { setModalAvatar(false); setModalSairGrupo(true) }}
           onClose={() => setModalAvatar(false)}
+        />
+      )}
+      {modalSairGrupo && (
+        <ModalDeixarParticipar
+          exec={exec}
+          onConfirmado={() => { setModalSairGrupo(false); sair(); avisar('Você deixou de participar. Seu usuário foi inativado.') }}
+          onClose={() => setModalSairGrupo(false)}
         />
       )}
 
@@ -508,6 +517,7 @@ function TelaPrimeiroAcesso({ usuario, exec, avisar, onConcluido, onSair }) {
 function TelaAceiteLei({ usuario, exec, onAceito, onSair }) {
   const [lei, setLei] = useState(null)
   const [lido, setLido] = useState(false)
+  const [facultativa, setFacultativa] = useState(false)
   const [salvando, setSalvando] = useState(false)
 
   useEffect(() => {
@@ -552,7 +562,11 @@ function TelaAceiteLei({ usuario, exec, onAceito, onSair }) {
               <input type="checkbox" checked={lido} onChange={(e) => setLido(e.target.checked)} />
               <span>Li e concordo com os termos de <b>{nomeLei}</b> (v{lei.versao})</span>
             </label>
-            <button className="grande ok" style={{ justifyContent: 'center' }} disabled={!lido || salvando} onClick={aceitar}>
+            <label className="perm-check lei-check">
+              <input type="checkbox" checked={facultativa} onChange={(e) => setFacultativa(e.target.checked)} />
+              <span>Estou ciente de que a participação é <b>FACULTATIVA</b>, posso escolher sair a qualquer momento e, caso queira voltar, precisarei pagar um <b>novo cento de salgados</b>.</span>
+            </label>
+            <button className="grande ok" style={{ justifyContent: 'center' }} disabled={!lido || !facultativa || salvando} onClick={aceitar}>
               <CheckCircle2 size={18} />{salvando ? 'Confirmando...' : 'Aceitar e continuar'}
             </button>
             <button type="button" className="sec" style={{ justifyContent: 'center' }} onClick={onSair}>
@@ -583,7 +597,7 @@ function ModalAlterarSenha({ exec, onClose }) {
   )
 }
 
-function ModalAlterarAvatar({ usuario, exec, onSaved, onClose }) {
+function ModalAlterarAvatar({ usuario, exec, onSaved, onDeixarParticipar, onClose }) {
   const [avatar, setAvatar] = useState(() => parseAvatar(usuario.avatar) || avatarPadrao('M'))
   const [dataNascimento, setDataNascimento] = useState(usuario.dataNascimento ? usuario.dataNascimento.slice(0, 10) : '')
   const salvar = async (e) => {
@@ -603,7 +617,47 @@ function ModalAlterarAvatar({ usuario, exec, onSaved, onClose }) {
           Data de nascimento
           <input type="date" value={dataNascimento} max={hoje()} onChange={(e) => setDataNascimento(e.target.value)} required />
         </label>
+        <div className="zona-sair">
+          <div>
+            <b>Participação facultativa</b>
+            <small>Deseja sair? Seu usuário ficará inativo, nenhuma nova dívida poderá ser lançada (dívidas já existentes continuam) e, caso queira voltar, precisará pagar um novo cento de salgados.</small>
+          </div>
+          <button type="button" className="btn-perigo peq" onClick={onDeixarParticipar}>
+            Deixar de participar
+          </button>
+        </div>
       </form>
+    </Modal>
+  )
+}
+
+function ModalDeixarParticipar({ exec, onConfirmado, onClose }) {
+  const [saindo, setSaindo] = useState(false)
+  const confirmar = async () => {
+    setSaindo(true)
+    const ok = await exec(() => api.deixarDeParticipar())
+    setSaindo(false)
+    if (ok) onConfirmado()
+  }
+  return (
+    <Modal peq titulo="Deixar de participar" onClose={onClose}
+      rodape={
+        <>
+          <button className="sec" onClick={onClose} disabled={saindo}>Cancelar</button>
+          <button className="btn-perigo" onClick={confirmar} disabled={saindo}>
+            {saindo ? 'Processando...' : 'Confirmar e sair'}
+          </button>
+        </>
+      }>
+      <div className="coluna">
+        <p style={{ margin: 0 }}>Tem certeza que deseja deixar de participar do grupo de salgados?</p>
+        <ul className="lista-aviso">
+          <li>Seu usuário ficará <b>inativo</b> e você será desconectado(a).</li>
+          <li><b>Nenhuma nova dívida</b> poderá ser lançada para você (incluindo aniversário).</li>
+          <li>Os <b>centos e chocolates já devidos continuam</b> registrados até serem quitados.</li>
+          <li>Caso queira <b>voltar a participar</b> no futuro, precisará pagar um <b>novo cento de salgados</b>.</li>
+        </ul>
+      </div>
     </Modal>
   )
 }
@@ -1721,7 +1775,7 @@ function Produtos({ exec, tem }) {
   )
 }
 
-function PaginaLeiBase({ exec, tem, onTituloChange }) {
+function PaginaLeiBase({ exec, tem, onTituloChange, onDeixarParticipar }) {
   const [lei, setLei] = useState(null)
   const [editando, setEditando] = useState(false)
   const podeEditar = tem(PERM.PERFIS_GERENCIAR)
@@ -1747,11 +1801,18 @@ function PaginaLeiBase({ exec, tem, onTituloChange }) {
               : 'Nenhum termo publicado ainda'}
           </p>
         </div>
-        {podeEditar && !editando && (
-          <button onClick={() => setEditando(true)}>
-            <Pencil size={16} />{lei?.versao > 0 ? 'Editar e publicar nova versão' : 'Cadastrar termo'}
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {!editando && onDeixarParticipar && (
+            <button type="button" className="btn-perigo peq" onClick={onDeixarParticipar}>
+              Deixar de participar
+            </button>
+          )}
+          {podeEditar && !editando && (
+            <button onClick={() => setEditando(true)}>
+              <Pencil size={16} />{lei?.versao > 0 ? 'Editar e publicar nova versão' : 'Cadastrar termo'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card-corpo">
