@@ -564,7 +564,7 @@ function TelaAceiteLei({ usuario, exec, onAceito, onSair }) {
             </label>
             <label className="perm-check lei-check">
               <input type="checkbox" checked={facultativa} onChange={(e) => setFacultativa(e.target.checked)} />
-              <span>Estou ciente de que a participação é <b>FACULTATIVA</b>, posso escolher sair a qualquer momento e, caso queira voltar, precisarei pagar um <b>novo cento de salgados</b>.</span>
+              <span>Estou ciente de que esta iniciativa é <b>mantida por colegas da equipe e não tem ligação com a empresa</b>, que a participação é <b>FACULTATIVA</b>, posso escolher sair a qualquer momento e, caso queira voltar, precisarei pagar um <b>novo cento de salgados</b>.</span>
             </label>
             <button className="grande ok" style={{ justifyContent: 'center' }} disabled={!lido || !facultativa || salvando} onClick={aceitar}>
               <CheckCircle2 size={18} />{salvando ? 'Confirmando...' : 'Aceitar e continuar'}
@@ -620,7 +620,7 @@ function ModalAlterarAvatar({ usuario, exec, onSaved, onDeixarParticipar, onClos
         <div className="zona-sair">
           <div>
             <b>Participação facultativa</b>
-            <small>Deseja sair? Seu usuário ficará inativo, nenhuma nova dívida poderá ser lançada (dívidas já existentes continuam) e, caso queira voltar, precisará pagar um novo cento de salgados.</small>
+            <small>Iniciativa mantida por colegas da equipe, sem ligação com a empresa. Deseja sair? Seu usuário ficará inativo, nenhuma nova dívida poderá ser lançada (dívidas já existentes continuam) e, caso queira voltar, precisará pagar um novo cento de salgados.</small>
           </div>
           <button type="button" className="btn-perigo peq" onClick={onDeixarParticipar}>
             Deixar de participar
